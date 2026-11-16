@@ -1,4 +1,4 @@
--- ===== Gman Hub (Ultimate Vais Edition) =====
+-- ===== Gman Hub (Full Ultimate Final - Titan Fly + Jumps) =====
 getgenv().SecureMode = true
 
 local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
@@ -27,8 +27,16 @@ local speedValue = 16
 local flyEnabled = false
 local flySpeed = 50
 local flyMovers = {}
-local tpDelay = 0.2
-local tpOffsetZ = 4
+
+-- JUMP VARIABLES
+local infJumpEnabled = false
+local jumpPowerEnabled = false
+local jumpPowerValue = 50
+
+-- VAISHUB TP
+local FarmDelay = 0.2 
+local EnemyDetectedTime = 0
+local WaitingForFarm = false
 
 -- GOD MODE
 local autoResetEnabled = false
@@ -37,8 +45,51 @@ local resetPercent = 80
 -- AUTO PLAY & VOTE
 local autoReadyEnabled = false
 local autoVoteEnabled = false
-local selectedVoteMode = "Average" -- По умолчанию
+local selectedVoteMode = "Average"
 local cachedZone = nil
+
+-- AUTO CLICK
+local autoClickEnabled = false
+local clickDelay = 0.1
+
+-- ===== ИЗ VAISHUB: IsEnemy =====
+local IsEnemyFunc = nil
+task.spawn(function()
+    pcall(function()
+        local FactionShared = require(ReplicatedStorage:WaitForChild("FactionShared", 10))
+        if FactionShared and FactionShared.IsEnemy then
+            IsEnemyFunc = FactionShared.IsEnemy
+        end
+    end)
+end)
+
+-- ===== ИЗ VAISHUB: АНТИ-АФК =====
+pcall(function()
+    if getconnections then
+        for _, v in pairs(getconnections(LocalPlayer.Idled)) do 
+            v:Disable() 
+        end
+    end
+end)
+
+task.spawn(function()
+    while task.wait(25) do
+        pcall(function()
+            local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+            local cam = workspace.CurrentCamera
+            VirtualUser:MouseMoveEvent(Vector2.new(200, 200), cam.CFrame)
+            if hrp then
+                local oldCF = hrp.CFrame
+                hrp.CFrame = oldCF * CFrame.new(0.1, 0, 0.1)
+                task.wait(0.1)
+                hrp.CFrame = oldCF
+            end
+            VirtualUser:Button1Down(Vector2.new(0,0), cam.CFrame)
+            task.wait(0.1)
+            VirtualUser:Button1Up(Vector2.new(0,0), cam.CFrame)
+        end)
+    end
+end)
 
 -- ===== UTILS =====
 local function cleanFlyMovers()
@@ -55,30 +106,6 @@ local function cleanFlyMovers()
     end
 end
 
--- ===== ЛОГИКА ПОИСКА ВРАГОВ (ИЗ VAISHUB) =====
-local function getTargetEnemy()
-    local myChar = LocalPlayer.Character
-    if not myChar or not myChar:FindFirstChild("HumanoidRootPart") then return nil end
-
-    local living = workspace:FindFirstChild("Living")
-    if not living then return nil end
-
-    local closest = nil
-    local shortestDist = math.huge
-    local myPos = myChar.HumanoidRootPart.Position
-
-    for _, m in pairs(living:GetChildren()) do
-        if m:FindFirstChild("Humanoid") and m.Humanoid.Health > 0 and m:FindFirstChild("AI") and m:FindFirstChild("HumanoidRootPart") then
-            local dist = (m.HumanoidRootPart.Position - myPos).Magnitude
-            if dist < shortestDist then
-                shortestDist = dist
-                closest = m
-            end
-        end
-    end
-    return closest
-end
-
 -- ===== GOD MODE LOOP =====
 RunService.Heartbeat:Connect(function()
     if autoResetEnabled and LocalPlayer.Character then
@@ -92,16 +119,18 @@ RunService.Heartbeat:Connect(function()
     end
 end)
 
--- ===== FLY LOOP (ИСПРАВЛЕННЫЙ) =====
+-- ===== FLY LOOP (TITAN FIX) =====
 RunService.RenderStepped:Connect(function()
     if flyEnabled and LocalPlayer.Character then
         local hrp = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
         local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
         if hrp and hum then
-            -- Пауза ТОЛЬКО если игра реально заякорила персонажа на скилл
-            if hrp.Anchored then
-                if flyMovers.bv then flyMovers.bv.Velocity = Vector3.new(0,0,0) end
-                return
+            -- ФИКС ДЛЯ ТИТАНОВ: Снимаем анкор и забираем сетевой контроль
+            pcall(function() hrp:SetNetworkOwner(LocalPlayer) end)
+            for _, v in pairs(LocalPlayer.Character:GetDescendants()) do
+                if v:IsA("BasePart") and v.Anchored then
+                    pcall(function() v.Anchored = false end)
+                end
             end
 
             hum.PlatformStand = true
@@ -136,11 +165,31 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
--- ===== SPEED LOOP =====
+-- ===== SPEED & JUMP POWER LOOP =====
 RunService.Heartbeat:Connect(function()
-    if speedEnabled and LocalPlayer.Character and not flyEnabled then
+    if LocalPlayer.Character then
         local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-        if hum and hum.WalkSpeed ~= speedValue then hum.WalkSpeed = speedValue end
+        if hum then
+            -- Speed
+            if speedEnabled and not flyEnabled then
+                if hum.WalkSpeed ~= speedValue then hum.WalkSpeed = speedValue end
+            end
+            -- Jump Power
+            if jumpPowerEnabled then
+                hum.UseJumpPower = true
+                if hum.JumpPower ~= jumpPowerValue then hum.JumpPower = jumpPowerValue end
+            end
+        end
+    end
+end)
+
+-- ===== INFINITE JUMP =====
+UserInputService.JumpRequest:Connect(function()
+    if infJumpEnabled and LocalPlayer.Character then
+        local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if hum then
+            pcall(function() hum:ChangeState(Enum.HumanoidStateType.Jumping) end)
+        end
     end
 end)
 
@@ -152,16 +201,24 @@ task.spawn(function()
             if living then
                 for _, m in ipairs(living:GetChildren()) do
                     if m:FindFirstChild("Humanoid") and m.Humanoid.Health > 0 and m:FindFirstChild("AI") then
-                        local hl = m:FindFirstChild("GmanESP")
-                        if not hl then
-                            hl = Instance.new("Highlight")
-                            hl.Name = "GmanESP"
-                            hl.Adornee = m
-                            hl.FillColor = Color3.fromRGB(255, 0, 0)
-                            hl.OutlineColor = Color3.fromRGB(255, 255, 255)
-                            hl.FillTransparency = 0.5
-                            hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-                            hl.Parent = m
+                        local isEnemy = true
+                        if IsEnemyFunc then
+                            local succ, res = pcall(IsEnemyFunc, m)
+                            if succ then isEnemy = res end
+                        end
+
+                        if isEnemy then
+                            local hl = m:FindFirstChild("GmanESP")
+                            if not hl then
+                                hl = Instance.new("Highlight")
+                                hl.Name = "GmanESP"
+                                hl.Adornee = m
+                                hl.FillColor = Color3.fromRGB(255, 0, 0)
+                                hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+                                hl.FillTransparency = 0.5
+                                hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                                hl.Parent = m
+                            end
                         end
                     end
                 end
@@ -175,7 +232,45 @@ task.spawn(function()
     end
 end)
 
--- ===== AUTO READY (ZONE) =====
+-- ===== VAISHUB ТП =====
+RunService.Heartbeat:Connect(function()
+    if autoTPEnabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") and LocalPlayer.Character.Humanoid.Health > 0 then
+        local t = nil
+        local liv = workspace:FindFirstChild("Living")
+        if liv then 
+            for _, m in pairs(liv:GetChildren()) do 
+                if m:FindFirstChild("Humanoid") and m.Humanoid.Health > 0 and m:FindFirstChild("AI") then 
+                    local isEnemy = true
+                    if IsEnemyFunc then
+                        local succ, res = pcall(IsEnemyFunc, m)
+                        if succ then isEnemy = res end
+                    end
+                    
+                    if isEnemy then
+                        t = m 
+                        break 
+                    end
+                end 
+            end 
+        end
+        
+        if t and t:FindFirstChild("HumanoidRootPart") then 
+            if not WaitingForFarm then 
+                WaitingForFarm = true
+                EnemyDetectedTime = tick() 
+            end 
+            if tick() - EnemyDetectedTime >= FarmDelay then 
+                LocalPlayer.Character.HumanoidRootPart.CFrame = t.HumanoidRootPart.CFrame * CFrame.new(0, 0, 2) 
+            end 
+        else 
+            WaitingForFarm = false 
+        end
+    else 
+        WaitingForFarm = false 
+    end
+end)
+
+-- ===== AUTO READY =====
 task.spawn(function()
     while task.wait(2) do
         if autoReadyEnabled and (not cachedZone or not cachedZone:IsDescendantOf(workspace)) then
@@ -208,34 +303,27 @@ task.spawn(function()
     end
 end)
 
--- ===== AUTO VOTE (УМНЫЙ ПОИСК КАРТОЧЕК) =====
+-- ===== AUTO VOTE =====
 task.spawn(function()
     while task.wait(0.5) do
         if autoVoteEnabled then
-            -- 1. Пытаемся отправить напрямую на сервер
             pcall(function()
                 local voteEvent = ReplicatedStorage:FindFirstChild("Vote")
                 if voteEvent then voteEvent:FireServer(selectedVoteMode) end
             end)
-
-            -- 2. Кликаем по карточке в интерфейсе (поиск по тексту внутри карточек)
             local pg = LocalPlayer:FindFirstChild("PlayerGui")
             if pg then
                 local playGui = pg:FindFirstChild("Play")
                 if playGui and playGui:FindFirstChild("Main") and playGui.Main.Visible then
                     for _, obj in ipairs(playGui:GetDescendants()) do
-                        -- Ищем Label с нужным текстом
                         if obj:IsA("TextLabel") and string.find(string.lower(obj.Text), string.lower(selectedVoteMode)) then
                             local parent = obj.Parent
-                            -- Если родитель - карточка (ImageButton/TextButton) или ImageLabel
                             if parent:IsA("ImageButton") or parent:IsA("TextButton") or parent:IsA("ImageLabel") then
                                 local clickable = parent
-                                -- Если это ImageLabel, возможно кнопка внутри или родитель родителя
                                 if parent:IsA("ImageLabel") then
                                     local btn = parent:FindFirstChildWhichIsA("TextButton") or parent:FindFirstChildWhichIsA("ImageButton")
                                     if btn then clickable = btn end
                                 end
-                                
                                 if clickable then
                                     pcall(function()
                                         if firesignal then firesignal(clickable.MouseButton1Click) end
@@ -251,38 +339,43 @@ task.spawn(function()
     end
 end)
 
+-- ===== ТАПАЛКА POLY HUB =====
+task.spawn(function()
+    while task.wait(clickDelay) do
+        if autoClickEnabled then
+            pcall(function()
+                VirtualInputManager:SendMouseButtonEvent(0, 0, 0, true, game, 0)
+                task.wait(0.01)
+                VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 0)
+            end)
+        end
+    end
+end)
+
 -- ===== TABS =====
 local TPTab = Window:CreateTab("Teleport")
-TPTab:CreateSection("Auto Farm TP")
-TPTab:CreateToggle({ Name = "Enable Auto TP", Callback = function(state)
-    autoTPEnabled = state
-    if state then
-        task.spawn(function()
-            while autoTPEnabled do
-                local target = getTargetEnemy()
-                if target and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
-                    LocalPlayer.Character.HumanoidRootPart.CFrame = target.HumanoidRootPart.CFrame * CFrame.new(0, 0, tpOffsetZ)
-                end
-                task.wait(tpDelay)
-            end
-        end)
-    end
-end })
-TPTab:CreateSlider({ Name = "TP Speed", Range = {0.1, 1}, Increment = 0.1, CurrentValue = 0.2, Callback = function(v) tpDelay = v end })
-TPTab:CreateSlider({ Name = "Distance (Behind)", Range = {0, 10}, Increment = 1, CurrentValue = 4, Callback = function(v) tpOffsetZ = v end })
+TPTab:CreateSection("VaisHub Auto Farm")
+TPTab:CreateToggle({ Name = "Enable Auto TP", Callback = function(state) autoTPEnabled = state end })
+TPTab:CreateSlider({ Name = "Farm Delay (seconds)", Range = {0.1, 2}, Increment = 0.1, CurrentValue = 0.2, Callback = function(v) FarmDelay = v end })
 
 local MoveTab = Window:CreateTab("Movement")
 MoveTab:CreateSection("Speed")
 MoveTab:CreateSlider({ Name = "Speed", Range = {16, 400}, Increment = 1, CurrentValue = 16, Callback = function(v) speedValue = v end })
 MoveTab:CreateToggle({ Name = "Enable Speed", Callback = function(state) speedEnabled = state; if not state and LocalPlayer.Character then LocalPlayer.Character:FindFirstChildOfClass("Humanoid").WalkSpeed = 16 end end })
-MoveTab:CreateSection("Fly")
+
+MoveTab:CreateSection("Jump")
+MoveTab:CreateToggle({ Name = "Enable Jump Power", Callback = function(state) jumpPowerEnabled = state end })
+MoveTab:CreateSlider({ Name = "Jump Power", Range = {50, 500}, Increment = 10, CurrentValue = 50, Callback = function(v) jumpPowerValue = v end })
+MoveTab:CreateToggle({ Name = "Infinite Jump", Callback = function(state) infJumpEnabled = state end })
+
+MoveTab:CreateSection("Fly (Titan Support)")
 MoveTab:CreateSlider({ Name = "Fly Speed", Range = {16, 400}, Increment = 1, CurrentValue = 50, Callback = function(v) flySpeed = v end })
 MoveTab:CreateToggle({ Name = "Enable Fly", Callback = function(state) flyEnabled = state; if not state then cleanFlyMovers() end end })
 
 local CombatTab = Window:CreateTab("Combat")
-CombatTab:CreateSection("Auto Reset God Mode")
+CombatTab:CreateSection("God Mode (Auto Reset)")
 CombatTab:CreateToggle({ Name = "Enable God Mode", CurrentValue = false, Callback = function(state) autoResetEnabled = state end })
-CombatTab:CreateSlider({ Name = "Reset at HP (%)", Range = {5, 100}, Increment = 1, CurrentValue = 80, Callback = function(v) resetPercent = v end })
+CombatTab:CreateSlider({ Name = "Reset at HP (%)", Range = {1, 100}, Increment = 1, CurrentValue = 80, Callback = function(v) resetPercent = v end })
 
 CombatTab:CreateSection("Auto Skills")
 local autoSkillEnabled = false
@@ -314,25 +407,15 @@ CombatTab:CreateToggle({ Name = "Enable Auto Skills", Callback = function(state)
     end
 end })
 
-CombatTab:CreateSection("Auto Clicker")
-local autoClickEnabled = false
-local clickDelay = 0.1
-CombatTab:CreateSlider({ Name = "Click Delay", Range = {0.05, 1}, Increment = 0.05, CurrentValue = 0.1, Callback = function(v) clickDelay = v end })
-CombatTab:CreateToggle({ Name = "Enable Auto Click", Callback = function(state)
-    autoClickEnabled = state
-    if state then
-        task.spawn(function()
-            while autoClickEnabled do
-                pcall(function()
-                    VirtualInputManager:SendMouseButtonEvent(0, 0, 0, true, game, 1)
-                    task.wait(0.05)
-                    VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 1)
-                end)
-                task.wait(clickDelay)
-            end
-        end)
+CombatTab:CreateSection("Auto Tap (Poly Hub)")
+CombatTab:CreateSlider({ Name = "Tap Delay", Range = {0.05, 1}, Increment = 0.05, CurrentValue = 0.1, Callback = function(v) clickDelay = v end })
+CombatTab:CreateToggle({
+    Name = "Enable Auto Tap",
+    CurrentValue = false,
+    Callback = function(state)
+        autoClickEnabled = state
     end
-end })
+})
 
 local VisualsTab = Window:CreateTab("Visuals")
 VisualsTab:CreateSection("ESP")
@@ -342,7 +425,7 @@ local AutoPlayTab = Window:CreateTab("Auto Play")
 AutoPlayTab:CreateSection("Auto Ready (Zone)")
 AutoPlayTab:CreateToggle({ Name = "Enable Auto Ready", Callback = function(state) autoReadyEnabled = state end })
 
-AutoPlayTab:CreateSection("Auto Vote (Select Mode)")
+AutoPlayTab:CreateSection("Auto Vote")
 AutoPlayTab:CreateDropdown({
     Name = "Select Vote Mode",
     Options = {
@@ -362,4 +445,4 @@ LocalPlayer.Idled:Connect(function()
     VirtualUser:ClickButton2(Vector2.new())
 end)
 
-Rayfield:Notify({ Title = "Gman Hub", Content = "All Modes Added. Fly Fixed.", Duration = 5 })
+Rayfield:Notify({ Title = "Gman Hub", Content = "Titan Fly & Jumps Loaded.", Duration = 5 })
