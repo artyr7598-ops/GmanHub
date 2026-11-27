@@ -117,21 +117,23 @@ RunService.Heartbeat:Connect(function()
     end
 end)
 
--- ===== FLY LOOP (TITAN FIX) =====
+-- ===== FLY LOOP (ФИКС ПОСЛЕ СМЕРТИ) =====
 RunService.RenderStepped:Connect(function()
     if flyEnabled and LocalPlayer.Character then
         local hrp = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
         local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-        if hrp and hum then
-            pcall(function() hrp:SetNetworkOwner(LocalPlayer) end)
-            for _, v in pairs(LocalPlayer.Character:GetDescendants()) do
-                if v:IsA("BasePart") and v.Anchored then
-                    pcall(function() v.Anchored = false end)
-                end
-            end
-
-            hum.PlatformStand = true
+        
+        -- Если персонаж жив
+        if hrp and hum and hum.Health > 0 then
+            -- Проверяем, если мы возродились, и старые объекты удалились
             if not flyMovers.bv or not flyMovers.bv.Parent then
+                pcall(function() hrp:SetNetworkOwner(LocalPlayer) end)
+                for _, v in pairs(LocalPlayer.Character:GetDescendants()) do
+                    if v:IsA("BasePart") and v.Anchored then
+                        pcall(function() v.Anchored = false end)
+                    end
+                end
+
                 local bv = Instance.new("BodyVelocity")
                 bv.MaxForce = Vector3.new(1e6, 1e6, 1e6)
                 bv.Parent = hrp
@@ -139,9 +141,15 @@ RunService.RenderStepped:Connect(function()
                 bg.MaxTorque = Vector3.new(1e6, 1e6, 1e6)
                 bg.P = 10000; bg.D = 500
                 bg.Parent = hrp
-                flyMovers.bv = bv; flyMovers.bg = bg
+                
+                flyMovers.bv = bv
+                flyMovers.bg = bg
             end
+
+            -- Включаем режим полета
+            hum.PlatformStand = true
             
+            -- Управление
             local cam = Workspace.CurrentCamera
             local moveDir = Vector3.new(0, 0, 0)
             if UserInputService:IsKeyDown(Enum.KeyCode.W) then moveDir = moveDir + cam.CFrame.LookVector end
@@ -158,6 +166,11 @@ RunService.RenderStepped:Connect(function()
                 flyMovers.bv.Velocity = Vector3.new(0,0,0)
             end
             flyMovers.bg.CFrame = cam.CFrame
+            
+        -- Если мертв или респавнится
+        else
+            -- Убираем мусор, чтобы после респавна не зависнуть
+            flyMovers = {}
         end
     end
 end)
@@ -239,16 +252,13 @@ RunService.Heartbeat:Connect(function()
     
     if not (hrp and hum and hum.Health > 0) then return end
 
-    -- Если текущая цель жива, мы сидим возле нее и никуда не летим
     if currentTarget and currentTarget.Parent and currentTarget:FindFirstChild("Humanoid") and currentTarget.Humanoid.Health > 0 then
-        -- Принудительно держим позицию возле туалета, чтобы нас не откинуло
         if currentTarget:FindFirstChild("HumanoidRootPart") then
             LocalPlayer.Character.HumanoidRootPart.CFrame = currentTarget.HumanoidRootPart.CFrame * CFrame.new(0, 0, 2)
         end
         return
     end
 
-    -- Если цели нет или она умерла, ищем новую
     currentTarget = nil
     local liv = workspace:FindFirstChild("Living")
     if liv then 
@@ -268,7 +278,6 @@ RunService.Heartbeat:Connect(function()
         end 
     end
 
-    -- Если нашли новую цель, летим к ней
     if currentTarget and currentTarget:FindFirstChild("HumanoidRootPart") then 
         LocalPlayer.Character.HumanoidRootPart.CFrame = currentTarget.HumanoidRootPart.CFrame * CFrame.new(0, 0, 2) 
     end
@@ -448,4 +457,4 @@ LocalPlayer.Idled:Connect(function()
     VirtualUser:ClickButton2(Vector2.new())
 end)
 
-Rayfield:Notify({ Title = "Gman Hub", Content = "Hold Target TP Loaded.", Duration = 5 })
+Rayfield:Notify({ Title = "Gman Hub", Content = "Fly Death Fix Loaded.", Duration = 5 })
