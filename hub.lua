@@ -1,4 +1,4 @@
--- ===== Gman Hub (Full Ultimate Final - Titan Fly + Jumps) =====
+-- ===== Gman Hub (Full Ultimate Final - Custom TP Delay) =====
 getgenv().SecureMode = true
 
 local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
@@ -33,8 +33,8 @@ local infJumpEnabled = false
 local jumpPowerEnabled = false
 local jumpPowerValue = 50
 
--- VAISHUB TP
-local FarmDelay = 0.2 
+-- VAISHUB TP (СТАВИМ 8.5 СЕКУНД)
+local FarmDelay = 8.5 
 local EnemyDetectedTime = 0
 local WaitingForFarm = false
 
@@ -125,7 +125,6 @@ RunService.RenderStepped:Connect(function()
         local hrp = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
         local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
         if hrp and hum then
-            -- ФИКС ДЛЯ ТИТАНОВ: Снимаем анкор и забираем сетевой контроль
             pcall(function() hrp:SetNetworkOwner(LocalPlayer) end)
             for _, v in pairs(LocalPlayer.Character:GetDescendants()) do
                 if v:IsA("BasePart") and v.Anchored then
@@ -170,11 +169,9 @@ RunService.Heartbeat:Connect(function()
     if LocalPlayer.Character then
         local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
         if hum then
-            -- Speed
             if speedEnabled and not flyEnabled then
                 if hum.WalkSpeed ~= speedValue then hum.WalkSpeed = speedValue end
             end
-            -- Jump Power
             if jumpPowerEnabled then
                 hum.UseJumpPower = true
                 if hum.JumpPower ~= jumpPowerValue then hum.JumpPower = jumpPowerValue end
@@ -232,7 +229,7 @@ task.spawn(function()
     end
 end)
 
--- ===== VAISHUB ТП =====
+-- ===== VAISHUB ТП (С ЗАДЕРЖКОЙ) =====
 RunService.Heartbeat:Connect(function()
     if autoTPEnabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") and LocalPlayer.Character.Humanoid.Health > 0 then
         local t = nil
@@ -259,8 +256,13 @@ RunService.Heartbeat:Connect(function()
                 WaitingForFarm = true
                 EnemyDetectedTime = tick() 
             end 
+            
+            -- Ждем заданное время (по умолчанию 8.5 секунд)
             if tick() - EnemyDetectedTime >= FarmDelay then 
                 LocalPlayer.Character.HumanoidRootPart.CFrame = t.HumanoidRootPart.CFrame * CFrame.new(0, 0, 2) 
+                
+                -- Сбрасываем таймер, чтобы стоять возле этого туалета еще 8.5 секунд
+                EnemyDetectedTime = tick()
             end 
         else 
             WaitingForFarm = false 
@@ -356,7 +358,8 @@ end)
 local TPTab = Window:CreateTab("Teleport")
 TPTab:CreateSection("VaisHub Auto Farm")
 TPTab:CreateToggle({ Name = "Enable Auto TP", Callback = function(state) autoTPEnabled = state end })
-TPTab:CreateSlider({ Name = "Farm Delay (seconds)", Range = {0.1, 2}, Increment = 0.1, CurrentValue = 0.2, Callback = function(v) FarmDelay = v end })
+-- Расширил ползунок до 15, чтобы ты мог поставить 8, 9, 10 и т.д.
+TPTab:CreateSlider({ Name = "Farm Delay (seconds)", Range = {0.1, 15}, Increment = 0.1, CurrentValue = 8.5, Callback = function(v) FarmDelay = v end })
 
 local MoveTab = Window:CreateTab("Movement")
 MoveTab:CreateSection("Speed")
@@ -445,4 +448,4 @@ LocalPlayer.Idled:Connect(function()
     VirtualUser:ClickButton2(Vector2.new())
 end)
 
-Rayfield:Notify({ Title = "Gman Hub", Content = "Titan Fly & Jumps Loaded.", Duration = 5 })
+Rayfield:Notify({ Title = "Gman Hub", Content = "Custom TP Delay Loaded. Default 8.5s.", Duration = 5 })
