@@ -1,4 +1,4 @@
--- ===== Gman Hub (Full Ultimate Final - ESP Fix + Misc) =====
+-- ===== Gman Hub (Full Ultimate Final - Astro Parts + ESP Fix) =====
 getgenv().SecureMode = true
 
 local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
@@ -12,7 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local LocalPlayer = Players.LocalPlayer
 
 local Window = Rayfield:CreateWindow({
-    Name = "Gman Hub (STBB) and Sasha Gay",
+    Name = "Gman Hub (STBB)",
     LoadingTitle = "Loading...",
     LoadingSubtitle = "by Gman",
     Theme = "AmberGlow",
@@ -201,7 +201,7 @@ UserInputService.JumpRequest:Connect(function()
     end
 end)
 
--- ===== ESP LOOP (ФИКС ОТКЛЮЧЕНИЯ И МОРГАНИЯ) =====
+-- ===== ESP LOOP (ФИКС ОТКЛЮЧЕНИЯ) =====
 task.spawn(function()
     while task.wait(0.5) do
         if espEnabled then
@@ -365,38 +365,47 @@ task.spawn(function()
     end
 end)
 
--- ===== MISC: INSTANT COLLECT (POLY HUB STYLE) =====
+-- ===== MISC: INSTANT COLLECT (ASTRO PARTS) =====
 task.spawn(function()
     while task.wait(0.1) do
         if autoAstro or autoCores or autoSpider or autoGifts then
-            for _, obj in pairs(workspace:GetDescendants()) do
-                if obj:IsA("BasePart") or obj:IsA("Model") then
-                    local name = string.lower(obj.Name)
+            for _, prompt in pairs(workspace:GetDescendants()) do
+                if prompt:IsA("ProximityPrompt") then
+                    local objectName = string.lower(prompt.ObjectText) 
                     
-                    local function tryCollect()
-                        local prompt = obj:FindFirstChildOfClass("ProximityPrompt")
-                        if not prompt then
-                            for _, v in pairs(obj:GetDescendants()) do
-                                if v:IsA("ProximityPrompt") then
-                                    prompt = v
-                                    break
-                                end
-                            end
-                        end
-                        
-                        if prompt then
-                            pcall(function()
+                    local function tryInteract()
+                        pcall(function()
+                            if firesignal then 
                                 firesignal(prompt.PromptButtonHoldBegan)
                                 firesignal(prompt.PromptButtonHoldEnded)
-                                if fireproximityprompt then fireproximityprompt(prompt) end
-                            end)
-                        end
+                            end
+                            if fireproximityprompt then 
+                                fireproximityprompt(prompt) 
+                            end
+                        end)
                     end
 
-                    if autoAstro and (string.find(name, "astro") or string.find(name, "sample")) then tryCollect() end
-                    if autoCores and (string.find(name, "core") or string.find(name, "x18")) then tryCollect() end
-                    if autoSpider and (string.find(name, "spider") or string.find(name, "clock")) then tryCollect() end
-                    if autoGifts and string.find(name, "gift") then tryCollect() end
+                    -- Ищем детали Астро
+                    local isAstroPart = string.find(objectName, "astro") or 
+                                         string.find(objectName, "spinner") or 
+                                         string.find(objectName, "blaster") or 
+                                         string.find(objectName, "cannon") or 
+                                         string.find(objectName, "laser") or 
+                                         string.find(objectName, "wing") or 
+                                         string.find(objectName, "mask") or 
+                                         string.find(objectName, "leg") or
+                                         string.find(objectName, "blade") or
+                                         string.find(objectName, "part") or
+                                         string.find(objectName, "core")
+
+                    if autoAstro and isAstroPart then
+                        tryInteract()
+                    end
+                    
+                    -- Остальные
+                    if autoSpider and string.find(objectName, "spider") then tryInteract() end
+                    if autoGifts and string.find(objectName, "gift") then tryInteract() end
+                    if autoCores and string.find(objectName, "core") then tryInteract() end
                 end
             end
         end
@@ -490,10 +499,10 @@ AutoPlayTab:CreateDropdown({
 })
 AutoPlayTab:CreateToggle({ Name = "Enable Auto Vote", Callback = function(state) autoVoteEnabled = state end })
 
--- ===== НОВАЯ ВКЛАДКА MISC =====
+-- ===== ВКЛАДКА MISC =====
 local MiscTab = Window:CreateTab("Misc")
 MiscTab:CreateSection("Instant Collect")
-MiscTab:CreateToggle({ Name = "Auto Astro Samples", Callback = function(state) autoAstro = state end })
+MiscTab:CreateToggle({ Name = "Auto Astro Parts", Callback = function(state) autoAstro = state end })
 MiscTab:CreateToggle({ Name = "Auto x18 Cores", Callback = function(state) autoCores = state end })
 MiscTab:CreateToggle({ Name = "Auto Clock Spider", Callback = function(state) autoSpider = state end })
 MiscTab:CreateToggle({ Name = "Auto Gifts", Callback = function(state) autoGifts = state end })
@@ -503,4 +512,4 @@ LocalPlayer.Idled:Connect(function()
     VirtualUser:ClickButton2(Vector2.new())
 end)
 
-Rayfield:Notify({ Title = "Gman Hub", Content = "ESP Fixed & Misc Loaded.", Duration = 5 })
+Rayfield:Notify({ Title = "Gman Hub", Content = "Astro Parts & ESP Fix Loaded.", Duration = 5 })
