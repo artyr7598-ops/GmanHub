@@ -1,4 +1,4 @@
--- ===== Gman Hub (Poly Hub Logic: Instant Collect + No-Mouse Tap) =====
+-- ===== Gman Hub (Full Ultimate Final - ESP Fix + Misc) =====
 getgenv().SecureMode = true
 
 local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
@@ -128,7 +128,7 @@ RunService.RenderStepped:Connect(function()
     if flyEnabled and LocalPlayer.Character then
         local hrp = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
         local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-        
+
         if hrp and hum and hum.Health > 0 then
             if not flyMovers.bv or not flyMovers.bv.Parent then
                 pcall(function() hrp:SetNetworkOwner(LocalPlayer) end)
@@ -145,13 +145,13 @@ RunService.RenderStepped:Connect(function()
                 bg.MaxTorque = Vector3.new(1e6, 1e6, 1e6)
                 bg.P = 10000; bg.D = 500
                 bg.Parent = hrp
-                
+
                 flyMovers.bv = bv
                 flyMovers.bg = bg
             end
 
             hum.PlatformStand = true
-            
+
             local cam = Workspace.CurrentCamera
             local moveDir = Vector3.new(0, 0, 0)
             if UserInputService:IsKeyDown(Enum.KeyCode.W) then moveDir = moveDir + cam.CFrame.LookVector end
@@ -160,7 +160,7 @@ RunService.RenderStepped:Connect(function()
             if UserInputService:IsKeyDown(Enum.KeyCode.D) then moveDir = moveDir + cam.CFrame.RightVector end
             if UserInputService:IsKeyDown(Enum.KeyCode.Space) then moveDir = moveDir + Vector3.new(0, 1, 0) end
             if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then moveDir = moveDir - Vector3.new(0, 1, 0) end
-            
+
             if moveDir.Magnitude > 0 then
                 moveDir = moveDir.Unit
                 flyMovers.bv.Velocity = moveDir * flySpeed
@@ -168,7 +168,7 @@ RunService.RenderStepped:Connect(function()
                 flyMovers.bv.Velocity = Vector3.new(0,0,0)
             end
             flyMovers.bg.CFrame = cam.CFrame
-            
+
         else
             flyMovers = {}
         end
@@ -201,7 +201,7 @@ UserInputService.JumpRequest:Connect(function()
     end
 end)
 
--- ===== ESP LOOP =====
+-- ===== ESP LOOP (ФИКС ОТКЛЮЧЕНИЯ И МОРГАНИЯ) =====
 task.spawn(function()
     while task.wait(0.5) do
         if espEnabled then
@@ -216,9 +216,8 @@ task.spawn(function()
                         end
 
                         if isEnemy then
-                            local hl = m:FindFirstChild("GmanESP")
-                            if not hl then
-                                hl = Instance.new("Highlight")
+                            if not m:FindFirstChild("GmanESP") then
+                                local hl = Instance.new("Highlight")
                                 hl.Name = "GmanESP"
                                 hl.Adornee = m
                                 hl.FillColor = Color3.fromRGB(255, 0, 0)
@@ -233,8 +232,9 @@ task.spawn(function()
             end
         else
             for _, obj in ipairs(Workspace:GetDescendants()) do
-                local hl = obj:FindFirstChild("GmanESP")
-                if hl then hl:Destroy() end
+                if obj.Name == "GmanESP" then
+                    obj:Destroy()
+                end
             end
         end
     end
@@ -249,7 +249,7 @@ RunService.Heartbeat:Connect(function()
 
     local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
     local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-    
+
     if not (hrp and hum and hum.Health > 0) then return end
 
     if currentTarget and currentTarget.Parent and currentTarget:FindFirstChild("Humanoid") and currentTarget.Humanoid.Health > 0 then
@@ -269,7 +269,7 @@ RunService.Heartbeat:Connect(function()
                     local succ, res = pcall(IsEnemyFunc, m)
                     if succ then isEnemy = res end
                 end
-                
+
                 if isEnemy then
                     currentTarget = m 
                     break 
@@ -503,4 +503,4 @@ LocalPlayer.Idled:Connect(function()
     VirtualUser:ClickButton2(Vector2.new())
 end)
 
-Rayfield:Notify({ Title = "Gman Hub", Content = "Poly Hub Logic Loaded.", Duration = 5 })
+Rayfield:Notify({ Title = "Gman Hub", Content = "ESP Fixed & Misc Loaded.", Duration = 5 })
