@@ -1,4 +1,4 @@
--- ===== Gman Hub (Full Ultimate Final - Safe TP) =====
+-- ===== Gman Hub (Full Ultimate Final - Titan Fly + Jumps) =====
 getgenv().SecureMode = true
 
 local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
@@ -34,8 +34,7 @@ local jumpPowerEnabled = false
 local jumpPowerValue = 50
 
 -- TP VARIABLES
-local FarmDelay = 2.5 
-local tpCooldown = false
+local currentTarget = nil
 
 -- GOD MODE
 local autoResetEnabled = false
@@ -62,7 +61,7 @@ task.spawn(function()
     end)
 end)
 
--- ===== АНТИ-АФК =====
+-- ===== ИЗ VAISHUB: АНТИ-АФК =====
 pcall(function()
     if getconnections then
         for _, v in pairs(getconnections(LocalPlayer.Idled)) do 
@@ -228,40 +227,50 @@ task.spawn(function()
     end
 end)
 
--- ===== VAISHUB ТП (С КУЛДАУНОМ) =====
+-- ===== VAISHUB ТП (ДЕРЖИТ ЦЕЛЬ ДО СМЕРТИ) =====
 RunService.Heartbeat:Connect(function()
-    if autoTPEnabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") and LocalPlayer.Character.Humanoid.Health > 0 then
-        if tpCooldown then return end -- Ждем окончания кулдауна, никого не ищем
-        
-        local t = nil
-        local liv = workspace:FindFirstChild("Living")
-        if liv then 
-            for _, m in pairs(liv:GetChildren()) do 
-                if m:FindFirstChild("Humanoid") and m.Humanoid.Health > 0 and m:FindFirstChild("AI") then 
-                    local isEnemy = true
-                    if IsEnemyFunc then
-                        local succ, res = pcall(IsEnemyFunc, m)
-                        if succ then isEnemy = res end
-                    end
-                    
-                    if isEnemy then
-                        t = m 
-                        break 
-                    end
-                end 
+    if not autoTPEnabled then
+        currentTarget = nil
+        return
+    end
+
+    local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+    
+    if not (hrp and hum and hum.Health > 0) then return end
+
+    -- Если текущая цель жива, мы сидим возле нее и никуда не летим
+    if currentTarget and currentTarget.Parent and currentTarget:FindFirstChild("Humanoid") and currentTarget.Humanoid.Health > 0 then
+        -- Принудительно держим позицию возле туалета, чтобы нас не откинуло
+        if currentTarget:FindFirstChild("HumanoidRootPart") then
+            LocalPlayer.Character.HumanoidRootPart.CFrame = currentTarget.HumanoidRootPart.CFrame * CFrame.new(0, 0, 2)
+        end
+        return
+    end
+
+    -- Если цели нет или она умерла, ищем новую
+    currentTarget = nil
+    local liv = workspace:FindFirstChild("Living")
+    if liv then 
+        for _, m in pairs(liv:GetChildren()) do 
+            if m:FindFirstChild("Humanoid") and m.Humanoid.Health > 0 and m:FindFirstChild("AI") then 
+                local isEnemy = true
+                if IsEnemyFunc then
+                    local succ, res = pcall(IsEnemyFunc, m)
+                    if succ then isEnemy = res end
+                end
+                
+                if isEnemy then
+                    currentTarget = m 
+                    break 
+                end
             end 
-        end
-        
-        if t and t:FindFirstChild("HumanoidRootPart") then 
-            -- Телепорт к мобу
-            LocalPlayer.Character.HumanoidRootPart.CFrame = t.HumanoidRootPart.CFrame * CFrame.new(0, 0, 2) 
-            
-            -- Включаем кулдаун
-            tpCooldown = true
-            task.delay(FarmDelay, function()
-                tpCooldown = false
-            end)
-        end
+        end 
+    end
+
+    -- Если нашли новую цель, летим к ней
+    if currentTarget and currentTarget:FindFirstChild("HumanoidRootPart") then 
+        LocalPlayer.Character.HumanoidRootPart.CFrame = currentTarget.HumanoidRootPart.CFrame * CFrame.new(0, 0, 2) 
     end
 end)
 
@@ -351,7 +360,6 @@ end)
 local TPTab = Window:CreateTab("Teleport")
 TPTab:CreateSection("VaisHub Auto Farm")
 TPTab:CreateToggle({ Name = "Enable Auto TP", Callback = function(state) autoTPEnabled = state end })
-TPTab:CreateSlider({ Name = "TP Cooldown (sec)", Range = {0.5, 5}, Increment = 0.1, CurrentValue = 2.5, Callback = function(v) FarmDelay = v end })
 
 local MoveTab = Window:CreateTab("Movement")
 MoveTab:CreateSection("Speed")
@@ -440,4 +448,4 @@ LocalPlayer.Idled:Connect(function()
     VirtualUser:ClickButton2(Vector2.new())
 end)
 
-Rayfield:Notify({ Title = "Gman Hub", Content = "TP Cooldown set to 2.5s.", Duration = 5 })
+Rayfield:Notify({ Title = "Gman Hub", Content = "Hold Target TP Loaded.", Duration = 5 })
