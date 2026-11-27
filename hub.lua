@@ -1,4 +1,4 @@
--- ===== Gman Hub (Full Ultimate Final - Custom TP Delay) =====
+-- ===== Gman Hub (Full Ultimate Final - Safe TP) =====
 getgenv().SecureMode = true
 
 local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
@@ -33,10 +33,9 @@ local infJumpEnabled = false
 local jumpPowerEnabled = false
 local jumpPowerValue = 50
 
--- VAISHUB TP (СТАВИМ 8.5 СЕКУНД)
-local FarmDelay = 8.5 
-local EnemyDetectedTime = 0
-local WaitingForFarm = false
+-- TP VARIABLES
+local FarmDelay = 2.5 
+local tpCooldown = false
 
 -- GOD MODE
 local autoResetEnabled = false
@@ -63,7 +62,7 @@ task.spawn(function()
     end)
 end)
 
--- ===== ИЗ VAISHUB: АНТИ-АФК =====
+-- ===== АНТИ-АФК =====
 pcall(function()
     if getconnections then
         for _, v in pairs(getconnections(LocalPlayer.Idled)) do 
@@ -229,9 +228,11 @@ task.spawn(function()
     end
 end)
 
--- ===== VAISHUB ТП (С ЗАДЕРЖКОЙ) =====
+-- ===== VAISHUB ТП (С КУЛДАУНОМ) =====
 RunService.Heartbeat:Connect(function()
     if autoTPEnabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") and LocalPlayer.Character.Humanoid.Health > 0 then
+        if tpCooldown then return end -- Ждем окончания кулдауна, никого не ищем
+        
         local t = nil
         local liv = workspace:FindFirstChild("Living")
         if liv then 
@@ -252,23 +253,15 @@ RunService.Heartbeat:Connect(function()
         end
         
         if t and t:FindFirstChild("HumanoidRootPart") then 
-            if not WaitingForFarm then 
-                WaitingForFarm = true
-                EnemyDetectedTime = tick() 
-            end 
+            -- Телепорт к мобу
+            LocalPlayer.Character.HumanoidRootPart.CFrame = t.HumanoidRootPart.CFrame * CFrame.new(0, 0, 2) 
             
-            -- Ждем заданное время (по умолчанию 8.5 секунд)
-            if tick() - EnemyDetectedTime >= FarmDelay then 
-                LocalPlayer.Character.HumanoidRootPart.CFrame = t.HumanoidRootPart.CFrame * CFrame.new(0, 0, 2) 
-                
-                -- Сбрасываем таймер, чтобы стоять возле этого туалета еще 8.5 секунд
-                EnemyDetectedTime = tick()
-            end 
-        else 
-            WaitingForFarm = false 
+            -- Включаем кулдаун
+            tpCooldown = true
+            task.delay(FarmDelay, function()
+                tpCooldown = false
+            end)
         end
-    else 
-        WaitingForFarm = false 
     end
 end)
 
@@ -358,8 +351,7 @@ end)
 local TPTab = Window:CreateTab("Teleport")
 TPTab:CreateSection("VaisHub Auto Farm")
 TPTab:CreateToggle({ Name = "Enable Auto TP", Callback = function(state) autoTPEnabled = state end })
--- Расширил ползунок до 15, чтобы ты мог поставить 8, 9, 10 и т.д.
-TPTab:CreateSlider({ Name = "Farm Delay (seconds)", Range = {0.1, 15}, Increment = 0.1, CurrentValue = 8.5, Callback = function(v) FarmDelay = v end })
+TPTab:CreateSlider({ Name = "TP Cooldown (sec)", Range = {0.5, 5}, Increment = 0.1, CurrentValue = 2.5, Callback = function(v) FarmDelay = v end })
 
 local MoveTab = Window:CreateTab("Movement")
 MoveTab:CreateSection("Speed")
@@ -448,4 +440,4 @@ LocalPlayer.Idled:Connect(function()
     VirtualUser:ClickButton2(Vector2.new())
 end)
 
-Rayfield:Notify({ Title = "Gman Hub", Content = "Custom TP Delay Loaded. Default 8.5s.", Duration = 5 })
+Rayfield:Notify({ Title = "Gman Hub", Content = "TP Cooldown set to 2.5s.", Duration = 5 })
