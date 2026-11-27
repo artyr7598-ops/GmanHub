@@ -12,7 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local LocalPlayer = Players.LocalPlayer
 
 local Window = Rayfield:CreateWindow({
-    Name = "Gman Hub (STBB)",
+    Name = "Gman Hub (STBB) and Sasha Gayyy",
     LoadingTitle = "Loading...",
     LoadingSubtitle = "by Gman",
     Theme = "AmberGlow",
