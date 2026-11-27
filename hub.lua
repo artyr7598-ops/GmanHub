@@ -1,4 +1,4 @@
--- ===== Gman Hub (Full Ultimate Final - Titan Fly + Jumps) =====
+-- ===== Gman Hub (Poly Hub Logic: Instant Collect + No-Mouse Tap) =====
 getgenv().SecureMode = true
 
 local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
@@ -49,6 +49,12 @@ local cachedZone = nil
 -- AUTO CLICK
 local autoClickEnabled = false
 local clickDelay = 0.1
+
+-- MISC COLLECT VARIABLES
+local autoAstro = false
+local autoCores = false
+local autoSpider = false
+local autoGifts = false
 
 -- ===== ИЗ VAISHUB: IsEnemy =====
 local IsEnemyFunc = nil
@@ -123,9 +129,7 @@ RunService.RenderStepped:Connect(function()
         local hrp = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
         local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
         
-        -- Если персонаж жив
         if hrp and hum and hum.Health > 0 then
-            -- Проверяем, если мы возродились, и старые объекты удалились
             if not flyMovers.bv or not flyMovers.bv.Parent then
                 pcall(function() hrp:SetNetworkOwner(LocalPlayer) end)
                 for _, v in pairs(LocalPlayer.Character:GetDescendants()) do
@@ -146,10 +150,8 @@ RunService.RenderStepped:Connect(function()
                 flyMovers.bg = bg
             end
 
-            -- Включаем режим полета
             hum.PlatformStand = true
             
-            -- Управление
             local cam = Workspace.CurrentCamera
             local moveDir = Vector3.new(0, 0, 0)
             if UserInputService:IsKeyDown(Enum.KeyCode.W) then moveDir = moveDir + cam.CFrame.LookVector end
@@ -167,9 +169,7 @@ RunService.RenderStepped:Connect(function()
             end
             flyMovers.bg.CFrame = cam.CFrame
             
-        -- Если мертв или респавнится
         else
-            -- Убираем мусор, чтобы после респавна не зависнуть
             flyMovers = {}
         end
     end
@@ -365,6 +365,44 @@ task.spawn(function()
     end
 end)
 
+-- ===== MISC: INSTANT COLLECT (POLY HUB STYLE) =====
+task.spawn(function()
+    while task.wait(0.1) do
+        if autoAstro or autoCores or autoSpider or autoGifts then
+            for _, obj in pairs(workspace:GetDescendants()) do
+                if obj:IsA("BasePart") or obj:IsA("Model") then
+                    local name = string.lower(obj.Name)
+                    
+                    local function tryCollect()
+                        local prompt = obj:FindFirstChildOfClass("ProximityPrompt")
+                        if not prompt then
+                            for _, v in pairs(obj:GetDescendants()) do
+                                if v:IsA("ProximityPrompt") then
+                                    prompt = v
+                                    break
+                                end
+                            end
+                        end
+                        
+                        if prompt then
+                            pcall(function()
+                                firesignal(prompt.PromptButtonHoldBegan)
+                                firesignal(prompt.PromptButtonHoldEnded)
+                                if fireproximityprompt then fireproximityprompt(prompt) end
+                            end)
+                        end
+                    end
+
+                    if autoAstro and (string.find(name, "astro") or string.find(name, "sample")) then tryCollect() end
+                    if autoCores and (string.find(name, "core") or string.find(name, "x18")) then tryCollect() end
+                    if autoSpider and (string.find(name, "spider") or string.find(name, "clock")) then tryCollect() end
+                    if autoGifts and string.find(name, "gift") then tryCollect() end
+                end
+            end
+        end
+    end
+end)
+
 -- ===== TABS =====
 local TPTab = Window:CreateTab("Teleport")
 TPTab:CreateSection("VaisHub Auto Farm")
@@ -452,9 +490,17 @@ AutoPlayTab:CreateDropdown({
 })
 AutoPlayTab:CreateToggle({ Name = "Enable Auto Vote", Callback = function(state) autoVoteEnabled = state end })
 
+-- ===== НОВАЯ ВКЛАДКА MISC =====
+local MiscTab = Window:CreateTab("Misc")
+MiscTab:CreateSection("Instant Collect")
+MiscTab:CreateToggle({ Name = "Auto Astro Samples", Callback = function(state) autoAstro = state end })
+MiscTab:CreateToggle({ Name = "Auto x18 Cores", Callback = function(state) autoCores = state end })
+MiscTab:CreateToggle({ Name = "Auto Clock Spider", Callback = function(state) autoSpider = state end })
+MiscTab:CreateToggle({ Name = "Auto Gifts", Callback = function(state) autoGifts = state end })
+
 LocalPlayer.Idled:Connect(function()
     VirtualUser:CaptureController()
     VirtualUser:ClickButton2(Vector2.new())
 end)
 
-Rayfield:Notify({ Title = "Gman Hub", Content = "Fly Death Fix Loaded.", Duration = 5 })
+Rayfield:Notify({ Title = "Gman Hub", Content = "Poly Hub Logic Loaded.", Duration = 5 })
