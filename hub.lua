@@ -1,4 +1,4 @@
--- ===== Gman Hub (Full Ultimate Final - Astro Parts + ESP Fix) =====
+-- ===== Gman Hub (Full Ultimate Final - Astro Parts + ESP Fix + J) =====
 getgenv().SecureMode = true
 
 local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
@@ -12,7 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local LocalPlayer = Players.LocalPlayer
 
 local Window = Rayfield:CreateWindow({
-    Name = "Gman Hub (STBB) and Sasha Gayyy",
+    Name = "Gman Hub (STBB)",
     LoadingTitle = "Loading...",
     LoadingSubtitle = "by Gman",
     Theme = "AmberGlow",
@@ -385,7 +385,6 @@ task.spawn(function()
                         end)
                     end
 
-                    -- Ищем детали Астро
                     local isAstroPart = string.find(objectName, "astro") or 
                                          string.find(objectName, "spinner") or 
                                          string.find(objectName, "blaster") or 
@@ -402,7 +401,6 @@ task.spawn(function()
                         tryInteract()
                     end
                     
-                    -- Остальные
                     if autoSpider and string.find(objectName, "spider") then tryInteract() end
                     if autoGifts and string.find(objectName, "gift") then tryInteract() end
                     if autoCores and string.find(objectName, "core") then tryInteract() end
@@ -439,7 +437,8 @@ CombatTab:CreateSlider({ Name = "Reset at HP (%)", Range = {1, 100}, Increment =
 CombatTab:CreateSection("Auto Skills")
 local autoSkillEnabled = false
 local activeKeys = {}
-local KeyList = {"Q", "E", "R", "T", "Y", "F", "G", "H", "Z", "X", "C", "V", "B", "Space"}
+-- ДОБАВИЛ J В СПИСОК
+local KeyList = {"Q", "E", "R", "T", "Y", "F", "G", "H", "J", "Z", "X", "C", "V", "B", "Space"}
 for _, k in ipairs(KeyList) do CombatTab:CreateToggle({ Name = k, Callback = function(s) activeKeys[k] = s end }) end
 local skillDelay = 1
 CombatTab:CreateSlider({ Name = "Skill Delay", Range = {0.1, 5}, Increment = 0.1, CurrentValue = 1, Callback = function(v) skillDelay = v end })
@@ -512,4 +511,4 @@ LocalPlayer.Idled:Connect(function()
     VirtualUser:ClickButton2(Vector2.new())
 end)
 
-Rayfield:Notify({ Title = "Gman Hub", Content = "Astro Parts & ESP Fix Loaded.", Duration = 5 })
+Rayfield:Notify({ Title = "Gman Hub", Content = "Astro Parts, ESP Fix & J Key Loaded.", Duration = 5 })
