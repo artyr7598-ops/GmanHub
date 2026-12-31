@@ -1,4 +1,4 @@
--- ===== Gman Hub (Full Ultimate Final - ESP Fix + J + VaisHub Auto Collect Items Individual + Drives A-E, no Gacha) =====
+-- ===== Gman Hub (Full Ultimate Final - ESP Enemy + ESP Players + J + VaisHub Auto Collect Items Individual + Drives A-E + Fixed Auto Vote) =====
 getgenv().SecureMode = true
 
 local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
@@ -21,6 +21,7 @@ local Window = Rayfield:CreateWindow({
 
 -- ===== VARIABLES =====
 local espEnabled = false
+local playerEspEnabled = false
 local autoTPEnabled = false
 local speedEnabled = false
 local speedValue = 16
@@ -304,7 +305,7 @@ UserInputService.JumpRequest:Connect(function()
     end
 end)
 
--- ===== ESP LOOP (ФИКС ОТКЛЮЧЕНИЯ) =====
+-- ===== ESP LOOP (ENEMY) =====
 task.spawn(function()
     while task.wait(0.5) do
         if espEnabled then
@@ -339,6 +340,60 @@ task.spawn(function()
                     obj:Destroy()
                 end
             end
+        end
+    end
+end)
+
+-- ===== ESP LOOP (PLAYERS) =====
+local function clearPlayerESP()
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer and plr.Character then
+            local hl = plr.Character:FindFirstChild("GmanPlayerESP")
+            if hl then hl:Destroy() end
+            for _, desc in ipairs(plr.Character:GetDescendants()) do
+                if desc.Name == "GmanPlayerESP" then desc:Destroy() end
+            end
+        end
+    end
+end
+
+local function refreshPlayerESP()
+    if not playerEspEnabled then
+        clearPlayerESP()
+        return
+    end
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer then
+            local char = plr.Character
+            if char then
+                local hum = char:FindFirstChild("Humanoid")
+                if hum and hum.Health > 0 then
+                    if not char:FindFirstChild("GmanPlayerESP") then
+                        local hl = Instance.new("Highlight")
+                        hl.Name = "GmanPlayerESP"
+                        hl.Adornee = char
+                        hl.FillColor = Color3.fromRGB(0, 255, 220)
+                        hl.OutlineColor = Color3.fromRGB(0, 255, 220)
+                        hl.FillTransparency = 0.5
+                        hl.OutlineTransparency = 0
+                        hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                        hl.Parent = char
+                    end
+                else
+                    local old = char:FindFirstChild("GmanPlayerESP")
+                    if old then old:Destroy() end
+                end
+            end
+        end
+    end
+end
+
+task.spawn(function()
+    while task.wait(0.5) do
+        if playerEspEnabled then
+            refreshPlayerESP()
+        else
+            clearPlayerESP()
         end
     end
 end)
@@ -419,38 +474,40 @@ task.spawn(function()
     end
 end)
 
--- ===== AUTO VOTE =====
+-- ===== AUTO VOTE (ИСПРАВЛЕНО ПО VAISHUB) =====
 task.spawn(function()
-    while task.wait(0.5) do
-        if autoVoteEnabled then
+    while task.wait(0.25) do
+        if autoVoteEnabled and selectedVoteMode ~= "" then
             pcall(function()
-                local voteEvent = ReplicatedStorage:FindFirstChild("Vote")
-                if voteEvent then voteEvent:FireServer(selectedVoteMode) end
-            end)
-            local pg = LocalPlayer:FindFirstChild("PlayerGui")
-            if pg then
-                local playGui = pg:FindFirstChild("Play")
-                if playGui and playGui:FindFirstChild("Main") and playGui.Main.Visible then
-                    for _, obj in ipairs(playGui:GetDescendants()) do
-                        if obj:IsA("TextLabel") and string.find(string.lower(obj.Text), string.lower(selectedVoteMode)) then
-                            local parent = obj.Parent
-                            if parent:IsA("ImageButton") or parent:IsA("TextButton") or parent:IsA("ImageLabel") then
-                                local clickable = parent
-                                if parent:IsA("ImageLabel") then
-                                    local btn = parent:FindFirstChildWhichIsA("TextButton") or parent:FindFirstChildWhichIsA("ImageButton")
-                                    if btn then clickable = btn end
-                                end
-                                if clickable then
-                                    pcall(function()
-                                        if firesignal then firesignal(clickable.MouseButton1Click) end
-                                        if clickable.Activate then clickable:Activate() end
-                                    end)
+                local play = LocalPlayer.PlayerGui:FindFirstChild("Play")
+                if play then
+                    local voteScreen = play:FindFirstChild("VoteScreen")
+                    if voteScreen and voteScreen.Visible then
+                        local event = ReplicatedStorage:FindFirstChild("Vote")
+                        if event then
+                            event:FireServer(selectedVoteMode)
+                        end
+
+                        -- Fallback: клик по кнопке режима через firesignal
+                        for _, obj in ipairs(voteScreen:GetDescendants()) do
+                            if obj:IsA("TextLabel") and string.find(string.lower(obj.Text), string.lower(selectedVoteMode)) then
+                                local parent = obj.Parent
+                                if parent and (parent:IsA("ImageButton") or parent:IsA("TextButton") or parent:IsA("ImageLabel")) then
+                                    local clickable = parent
+                                    if parent:IsA("ImageLabel") then
+                                        local btn = parent:FindFirstChildWhichIsA("TextButton") or parent:FindFirstChildWhichIsA("ImageButton")
+                                        if btn then clickable = btn end
+                                    end
+                                    if clickable then
+                                        if firesignal then pcall(function() firesignal(clickable.MouseButton1Click) end) end
+                                        if clickable.Activate then pcall(function() clickable:Activate() end) end
+                                    end
                                 end
                             end
                         end
                     end
                 end
-            end
+            end)
         end
     end
 end)
@@ -590,6 +647,7 @@ CombatTab:CreateToggle({
 local VisualsTab = Window:CreateTab("Visuals")
 VisualsTab:CreateSection("ESP")
 VisualsTab:CreateToggle({ Name = "Enable Enemy ESP", Callback = function(state) espEnabled = state end })
+VisualsTab:CreateToggle({ Name = "Enable Player ESP", Callback = function(state) playerEspEnabled = state end })
 
 local AutoPlayTab = Window:CreateTab("Auto Play")
 AutoPlayTab:CreateSection("Auto Ready (Zone)")
@@ -599,12 +657,12 @@ AutoPlayTab:CreateSection("Auto Vote")
 AutoPlayTab:CreateDropdown({
     Name = "Select Vote Mode",
     Options = {
-        "Average", "Hard", "Extreme", "Insane", "Nightmare", 
-        "Boss Rush", "In The Mist", "Zombie Act 1", "Christmas", "Hell", 
-        "Dark Dimension", "The Invasion", "Invasion Holdout", "Zombie Act 2", 
-        "Battle Armor Act 1", "Soundwave", "Halloween"
+        "Normal", "Hard", "Extreme", "Insane", "Nightmare",
+        "BossRush", "ThunderStorm", "Zombie", "ZombieV2", "Christmas",
+        "Hell", "DarkDimension", "Astro", "AstroV2", "BattleArmorAct1",
+        "Soundwave", "Halloween"
     },
-    CurrentOption = {"Average"},
+    CurrentOption = {"Normal"},
     MultipleOptions = false,
     Callback = function(option) selectedVoteMode = option[1] end,
 })
@@ -644,4 +702,4 @@ LocalPlayer.Idled:Connect(function()
     VirtualUser:ClickButton2(Vector2.new())
 end)
 
-Rayfield:Notify({ Title = "Gman Hub", Content = "ESP Fix, J Key & VaisHub Auto Collect Items (Individual + Drives A-E, no Gacha) Loaded.", Duration = 5 })
+Rayfield:Notify({ Title = "Gman Hub", Content = "ESP Fix, J Key, VaisHub Auto Collect Items, Player ESP & Fixed Auto Vote Loaded.", Duration = 5 })
