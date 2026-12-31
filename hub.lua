@@ -1,4 +1,4 @@
--- ===== Gman Hub (Full Ultimate Final - ESP Enemy + ESP Players + ESP Items + J + VaisHub Auto Collect Items Individual + Drives A-E + Fixed Auto Vote) =====
+-- ===== Gman Hub (Full Ultimate Final - ESP Enemy + ESP Players + ESP Items + J + VaisHub Auto Collect Items Individual + Drives A-E + Fixed Auto Vote + R Spam with Z Toggle) =====
 getgenv().SecureMode = true
 
 local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
@@ -51,6 +51,11 @@ local cachedZone = nil
 -- AUTO CLICK
 local autoClickEnabled = false
 local clickDelay = 0.1
+
+-- ===== R SPAM MACRO =====
+local rSpamEnabled = false
+local rSpamDelay = 0.001
+local rSpamToggle = nil -- ссылка на тумблер Rayfield
 
 -- ===== ИЗ VAISHUB: AUTO COLLECT ITEMS (ИНДИВИДУАЛЬНЫЕ ТУМБЛЕРЫ) =====
 local autoCollectItemsTurn = false
@@ -168,7 +173,6 @@ local function findEnabledItemsInWorkspace()
 	return found
 end
 
--- Поиск всех предметов из списка в workspace (для ESP)
 local function findItemsInWorkspaceForESP()
 	local found = {}
 	local dropped = workspace:FindFirstChild("DroppedItems")
@@ -450,7 +454,6 @@ local function refreshItemESP()
         end
     end
 
-    -- Удаляем Highlight с предметов, которых больше нет
     for _, obj in ipairs(Workspace:GetDescendants()) do
         if obj.Name == "GmanItemESP" then
             local parent = obj.Parent
@@ -652,6 +655,29 @@ task.spawn(function()
     end
 end)
 
+-- ===== R SPAM LOOP =====
+task.spawn(function()
+    while task.wait(rSpamDelay) do
+        if rSpamEnabled then
+            pcall(function()
+                VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.R, false, game)
+                VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.R, false, game)
+            end)
+        end
+    end
+end)
+
+-- ===== Z TOGGLE ДЛЯ R SPAM (БЕЗ КОНСОЛИ) =====
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.KeyCode == Enum.KeyCode.Z then
+        rSpamEnabled = not rSpamEnabled
+        if rSpamToggle and rSpamToggle.Set then
+            rSpamToggle:Set(rSpamEnabled)
+        end
+    end
+end)
+
 -- ===== TABS =====
 local TPTab = Window:CreateTab("Teleport")
 TPTab:CreateSection("VaisHub Auto Farm")
@@ -716,6 +742,23 @@ CombatTab:CreateToggle({
     end
 })
 
+-- ===== НОВАЯ СЕКЦИЯ: R SPAM MACRO =====
+CombatTab:CreateSection("R Spam Macro")
+CombatTab:CreateSlider({
+    Name = "R Spam Delay (s)",
+    Range = {0.001, 0.1},
+    Increment = 0.001,
+    CurrentValue = 0.001,
+    Callback = function(v) rSpamDelay = v end
+})
+rSpamToggle = CombatTab:CreateToggle({
+    Name = "Enable R Spam (Z)",
+    CurrentValue = false,
+    Callback = function(state)
+        rSpamEnabled = state
+    end
+})
+
 local VisualsTab = Window:CreateTab("Visuals")
 VisualsTab:CreateSection("ESP")
 VisualsTab:CreateToggle({ Name = "Enable Enemy ESP", Callback = function(state) espEnabled = state end })
@@ -775,4 +818,4 @@ LocalPlayer.Idled:Connect(function()
     VirtualUser:ClickButton2(Vector2.new())
 end)
 
-Rayfield:Notify({ Title = "Gman Hub", Content = "ESP Fix, J Key, VaisHub Auto Collect Items, Player ESP, Item ESP & Fixed Auto Vote Loaded.", Duration = 5 })
+Rayfield:Notify({ Title = "Gman Hub", Content = "ESP Fix, J Key, VaisHub Auto Collect Items, Player/Item ESP, Fixed Auto Vote & R Spam (Z) Loaded.", Duration = 5 })
