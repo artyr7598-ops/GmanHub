@@ -1,4 +1,4 @@
--- ===== Gman Hub (Full Ultimate Final - ESP Enemy + ESP Players + J + VaisHub Auto Collect Items Individual + Drives A-E + Fixed Auto Vote) =====
+-- ===== Gman Hub (Full Ultimate Final - ESP Enemy + ESP Players + ESP Items + J + VaisHub Auto Collect Items Individual + Drives A-E + Fixed Auto Vote) =====
 getgenv().SecureMode = true
 
 local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
@@ -22,6 +22,7 @@ local Window = Rayfield:CreateWindow({
 -- ===== VARIABLES =====
 local espEnabled = false
 local playerEspEnabled = false
+local itemEspEnabled = false
 local autoTPEnabled = false
 local speedEnabled = false
 local speedValue = 16
@@ -44,7 +45,7 @@ local resetPercent = 80
 -- AUTO PLAY & VOTE
 local autoReadyEnabled = false
 local autoVoteEnabled = false
-local selectedVoteMode = "Average"
+local selectedVoteMode = "Normal"
 local cachedZone = nil
 
 -- AUTO CLICK
@@ -162,6 +163,25 @@ local function findEnabledItemsInWorkspace()
 			if obj and part and (itemCooldowns[obj] or 0) <= now then
 				table.insert(found, { entry = entry, obj = obj, part = part })
 			end
+		end
+	end
+	return found
+end
+
+-- Поиск всех предметов из списка в workspace (для ESP)
+local function findItemsInWorkspaceForESP()
+	local found = {}
+	local dropped = workspace:FindFirstChild("DroppedItems")
+	for _, entry in ipairs(collectableItemsList) do
+		local obj = resolveItemByPath(entry.path)
+		if not obj and dropped then
+			obj = dropped:FindFirstChild(entry.name)
+		end
+		if not obj then
+			obj = workspace:FindFirstChild(entry.name)
+		end
+		if obj then
+			table.insert(found, obj)
 		end
 	end
 	return found
@@ -398,6 +418,59 @@ task.spawn(function()
     end
 end)
 
+-- ===== ESP LOOP (ITEMS) =====
+local function clearItemESP()
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj.Name == "GmanItemESP" then
+            obj:Destroy()
+        end
+    end
+end
+
+local function refreshItemESP()
+    if not itemEspEnabled then
+        clearItemESP()
+        return
+    end
+
+    local items = findItemsInWorkspaceForESP()
+    local activeSet = {}
+    for _, obj in ipairs(items) do
+        activeSet[obj] = true
+        if not obj:FindFirstChild("GmanItemESP") then
+            local hl = Instance.new("Highlight")
+            hl.Name = "GmanItemESP"
+            hl.Adornee = obj
+            hl.FillColor = Color3.fromRGB(255, 200, 0)
+            hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+            hl.FillTransparency = 0.5
+            hl.OutlineTransparency = 0
+            hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+            hl.Parent = obj
+        end
+    end
+
+    -- Удаляем Highlight с предметов, которых больше нет
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj.Name == "GmanItemESP" then
+            local parent = obj.Parent
+            if not activeSet[parent] then
+                obj:Destroy()
+            end
+        end
+    end
+end
+
+task.spawn(function()
+    while task.wait(0.5) do
+        if itemEspEnabled then
+            refreshItemESP()
+        else
+            clearItemESP()
+        end
+    end
+end)
+
 -- ===== VAISHUB ТП (ДЕРЖИТ ЦЕЛЬ ДО СМЕРТИ) =====
 RunService.Heartbeat:Connect(function()
     if not autoTPEnabled then
@@ -488,7 +561,6 @@ task.spawn(function()
                             event:FireServer(selectedVoteMode)
                         end
 
-                        -- Fallback: клик по кнопке режима через firesignal
                         for _, obj in ipairs(voteScreen:GetDescendants()) do
                             if obj:IsA("TextLabel") and string.find(string.lower(obj.Text), string.lower(selectedVoteMode)) then
                                 local parent = obj.Parent
@@ -648,6 +720,7 @@ local VisualsTab = Window:CreateTab("Visuals")
 VisualsTab:CreateSection("ESP")
 VisualsTab:CreateToggle({ Name = "Enable Enemy ESP", Callback = function(state) espEnabled = state end })
 VisualsTab:CreateToggle({ Name = "Enable Player ESP", Callback = function(state) playerEspEnabled = state end })
+VisualsTab:CreateToggle({ Name = "Enable Item ESP", Callback = function(state) itemEspEnabled = state end })
 
 local AutoPlayTab = Window:CreateTab("Auto Play")
 AutoPlayTab:CreateSection("Auto Ready (Zone)")
@@ -702,4 +775,4 @@ LocalPlayer.Idled:Connect(function()
     VirtualUser:ClickButton2(Vector2.new())
 end)
 
-Rayfield:Notify({ Title = "Gman Hub", Content = "ESP Fix, J Key, VaisHub Auto Collect Items, Player ESP & Fixed Auto Vote Loaded.", Duration = 5 })
+Rayfield:Notify({ Title = "Gman Hub", Content = "ESP Fix, J Key, VaisHub Auto Collect Items, Player ESP, Item ESP & Fixed Auto Vote Loaded.", Duration = 5 })
