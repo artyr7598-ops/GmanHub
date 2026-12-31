@@ -1,4 +1,4 @@
--- ===== Gman Hub (Full Ultimate Final - Astro Parts + ESP Fix + J) =====
+-- ===== Gman Hub (Full Ultimate Final - ESP Fix + J + VaisHub Auto Collect Items Individual + Drives A-E, no Gacha) =====
 getgenv().SecureMode = true
 
 local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
@@ -50,11 +50,26 @@ local cachedZone = nil
 local autoClickEnabled = false
 local clickDelay = 0.1
 
--- MISC COLLECT VARIABLES
-local autoAstro = false
-local autoCores = false
-local autoSpider = false
-local autoGifts = false
+-- ===== ИЗ VAISHUB: AUTO COLLECT ITEMS (ИНДИВИДУАЛЬНЫЕ ТУМБЛЕРЫ) =====
+local autoCollectItemsTurn = false
+local isCollectingItemsBusy = false
+local itemCooldowns = {}
+
+local collectableItemsList = {
+	{ name = "Secret Agent Masterkey", path = {"DroppedItems", "Secret Agent Masterkey"}, enabled = false },
+	{ name = "Defensive Masterkey", path = {"DroppedItems", "Defensive Masterkey"}, enabled = false },
+	{ name = "Weapons Masterkey", path = {"DroppedItems", "Weapons Masterkey"}, enabled = false },
+	{ name = "WeirdTransmitter", path = {"DroppedItems", "WeirdTransmitter"}, enabled = false },
+	{ name = "Clock Spider", path = {"Clock Spider"}, enabled = false },
+	{ name = "Drive #A", path = {"Drive #A"}, enabled = false },
+	{ name = "Drive #B", path = {"Drive #B"}, enabled = false },
+	{ name = "Drive #C", path = {"Drive #C"}, enabled = false },
+	{ name = "Drive #D", path = {"Drive #D"}, enabled = false },
+	{ name = "Drive #E", path = {"Drive #E"}, enabled = false },
+	{ name = "X18 Core", path = {"X18 Core"}, enabled = false },
+	{ name = "Green Core Energy", path = {"Green Core Energy"}, enabled = false },
+	{ name = "Energy Core Base", path = {"Energy Core Base"}, enabled = false },
+}
 
 -- ===== ИЗ VAISHUB: IsEnemy =====
 local IsEnemyFunc = nil
@@ -108,6 +123,94 @@ local function cleanFlyMovers()
             hum.WalkSpeed = speedEnabled and speedValue or 16
         end
     end
+end
+
+-- ===== VAISHUB AUTO COLLECT ITEMS: ФУНКЦИИ =====
+local function resolveItemByPath(pathTbl)
+	local cur = workspace
+	for _, seg in ipairs(pathTbl) do
+		if not cur then return nil end
+		cur = cur:FindFirstChild(seg)
+	end
+	return cur
+end
+
+local function getItemBasePart(obj)
+	if not obj or not obj.Parent then return nil end
+	if obj:IsA("BasePart") then return obj end
+	if obj:IsA("Model") then
+		return obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true)
+	end
+	return obj:FindFirstChildWhichIsA("BasePart", true)
+end
+
+local function findEnabledItemsInWorkspace()
+	local found = {}
+	local now = os.clock()
+	local dropped = workspace:FindFirstChild("DroppedItems")
+	for _, entry in ipairs(collectableItemsList) do
+		if entry.enabled then
+			local obj = resolveItemByPath(entry.path)
+			if not obj and dropped then
+				obj = dropped:FindFirstChild(entry.name)
+			end
+			if not obj then
+				obj = workspace:FindFirstChild(entry.name)
+			end
+			local part = getItemBasePart(obj)
+			if obj and part and (itemCooldowns[obj] or 0) <= now then
+				table.insert(found, { entry = entry, obj = obj, part = part })
+			end
+		end
+	end
+	return found
+end
+
+local function getCollectRemotes()
+	local list = {}
+	pcall(function()
+		for _, desc in ipairs(ReplicatedStorage:GetDescendants()) do
+			if desc:IsA("RemoteEvent") then
+				local n = desc.Name:lower()
+				if n:find("collect") or n:find("pickup") or n:find("item") or n:find("claim") then
+					table.insert(list, desc)
+				end
+			end
+		end
+	end)
+	return list
+end
+
+local function tryServerCollect(obj)
+	local remotes = getCollectRemotes()
+	for _, desc in ipairs(remotes) do
+		if desc and desc.Parent then
+			pcall(function() desc:FireServer(obj) end)
+			pcall(function() desc:FireServer(obj.Name) end)
+		end
+	end
+end
+
+local function triggerItemInteract(obj)
+	tryServerCollect(obj)
+	local prompt = obj:FindFirstChildWhichIsA("ProximityPrompt", true)
+	if prompt then
+		pcall(function()
+			if type(fireproximityprompt) == "function" then
+				fireproximityprompt(prompt)
+			else
+				prompt:InputHoldBegin()
+				task.wait(0.05)
+				prompt:InputHoldEnd()
+			end
+		end)
+	else
+		pcall(function()
+			VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+			task.wait(0.03)
+			VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+		end)
+	end
 end
 
 -- ===== GOD MODE LOOP =====
@@ -365,47 +468,57 @@ task.spawn(function()
     end
 end)
 
--- ===== MISC: INSTANT COLLECT (ASTRO PARTS) =====
+-- ===== VAISHUB AUTO COLLECT ITEMS: ЦИКЛ (ТОЛЬКО ВКЛЮЧЁННЫЕ ПРЕДМЕТЫ) =====
 task.spawn(function()
-    while task.wait(0.1) do
-        if autoAstro or autoCores or autoSpider or autoGifts then
-            for _, prompt in pairs(workspace:GetDescendants()) do
-                if prompt:IsA("ProximityPrompt") then
-                    local objectName = string.lower(prompt.ObjectText) 
-                    
-                    local function tryInteract()
-                        pcall(function()
-                            if firesignal then 
-                                firesignal(prompt.PromptButtonHoldBegan)
-                                firesignal(prompt.PromptButtonHoldEnded)
-                            end
-                            if fireproximityprompt then 
-                                fireproximityprompt(prompt) 
-                            end
-                        end)
-                    end
+    while task.wait(0.2) do
+        if not autoCollectItemsTurn then
+            isCollectingItemsBusy = false
+            continue
+        end
 
-                    local isAstroPart = string.find(objectName, "astro") or 
-                                         string.find(objectName, "spinner") or 
-                                         string.find(objectName, "blaster") or 
-                                         string.find(objectName, "cannon") or 
-                                         string.find(objectName, "laser") or 
-                                         string.find(objectName, "wing") or 
-                                         string.find(objectName, "mask") or 
-                                         string.find(objectName, "leg") or
-                                         string.find(objectName, "blade") or
-                                         string.find(objectName, "part") or
-                                         string.find(objectName, "core")
+        local c = LocalPlayer.Character
+        local hrp = c and c:FindFirstChild("HumanoidRootPart")
+        local hum = c and c:FindFirstChildOfClass("Humanoid")
+        if not hrp or not hum or hum.Health <= 0 then
+            isCollectingItemsBusy = false
+            continue
+        end
 
-                    if autoAstro and isAstroPart then
-                        tryInteract()
+        local targets = findEnabledItemsInWorkspace()
+        if #targets == 0 then
+            isCollectingItemsBusy = false
+            continue
+        end
+
+        isCollectingItemsBusy = true
+
+        for _, itemData in ipairs(targets) do
+            if not autoCollectItemsTurn then break end
+            if itemData.obj and itemData.obj.Parent and itemData.part and itemData.part.Parent then
+                pcall(function()
+                    hrp.CFrame = itemData.part.CFrame * CFrame.new(0, 0, 2)
+                    local cam = workspace.CurrentCamera
+                    if cam then
+                        cam.CameraType = Enum.CameraType.Scriptable
+                        local camPos = hrp.Position + Vector3.new(0, 14, 0.1)
+                        cam.CFrame = CFrame.lookAt(camPos, hrp.Position)
                     end
-                    
-                    if autoSpider and string.find(objectName, "spider") then tryInteract() end
-                    if autoGifts and string.find(objectName, "gift") then tryInteract() end
-                    if autoCores and string.find(objectName, "core") then tryInteract() end
-                end
+                end)
+                triggerItemInteract(itemData.obj)
+                itemCooldowns[itemData.obj] = os.clock() + 1.2
+                task.wait(0.18)
             end
+        end
+
+        local remaining = findEnabledItemsInWorkspace()
+        if #remaining == 0 then
+            isCollectingItemsBusy = false
+            pcall(function()
+                local cam = workspace.CurrentCamera
+                if cam then
+                    cam.CameraType = Enum.CameraType.Custom
+                end
+            end)
         end
     end
 end)
@@ -437,7 +550,6 @@ CombatTab:CreateSlider({ Name = "Reset at HP (%)", Range = {1, 100}, Increment =
 CombatTab:CreateSection("Auto Skills")
 local autoSkillEnabled = false
 local activeKeys = {}
--- ДОБАВИЛ J В СПИСОК
 local KeyList = {"Q", "E", "R", "T", "Y", "F", "G", "H", "J", "Z", "X", "C", "V", "B", "Space"}
 for _, k in ipairs(KeyList) do CombatTab:CreateToggle({ Name = k, Callback = function(s) activeKeys[k] = s end }) end
 local skillDelay = 1
@@ -500,15 +612,36 @@ AutoPlayTab:CreateToggle({ Name = "Enable Auto Vote", Callback = function(state)
 
 -- ===== ВКЛАДКА MISC =====
 local MiscTab = Window:CreateTab("Misc")
-MiscTab:CreateSection("Instant Collect")
-MiscTab:CreateToggle({ Name = "Auto Astro Parts", Callback = function(state) autoAstro = state end })
-MiscTab:CreateToggle({ Name = "Auto x18 Cores", Callback = function(state) autoCores = state end })
-MiscTab:CreateToggle({ Name = "Auto Clock Spider", Callback = function(state) autoSpider = state end })
-MiscTab:CreateToggle({ Name = "Auto Gifts", Callback = function(state) autoGifts = state end })
+
+MiscTab:CreateSection("VaisHub Auto Collect Items")
+MiscTab:CreateToggle({
+    Name = "Enable Auto Collect Items (Master)",
+    CurrentValue = false,
+    Callback = function(state)
+        autoCollectItemsTurn = state
+        if not state then
+            isCollectingItemsBusy = false
+            pcall(function()
+                local cam = workspace.CurrentCamera
+                if cam then cam.CameraType = Enum.CameraType.Custom end
+            end)
+        end
+    end
+})
+
+for _, entry in ipairs(collectableItemsList) do
+    MiscTab:CreateToggle({
+        Name = entry.name,
+        CurrentValue = false,
+        Callback = function(state)
+            entry.enabled = state
+        end
+    })
+end
 
 LocalPlayer.Idled:Connect(function()
     VirtualUser:CaptureController()
     VirtualUser:ClickButton2(Vector2.new())
 end)
 
-Rayfield:Notify({ Title = "Gman Hub", Content = "Astro Parts, ESP Fix & J Key Loaded.", Duration = 5 })
+Rayfield:Notify({ Title = "Gman Hub", Content = "ESP Fix, J Key & VaisHub Auto Collect Items (Individual + Drives A-E, no Gacha) Loaded.", Duration = 5 })
